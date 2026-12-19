@@ -43,6 +43,7 @@ but other contemporaneous versions may also work.
 ### New user-visible features
 
 - (core) Logging output can now be filtered by simulation time span and by node id (simulator context), using new global `NS_LOG` tokens (e.g., `NS_LOG="TimeSpan={1.2s,1.5s}:ContextId=0,[2-4],6:PacketSink"`) or the `LogSetTimeSpan()` and `LogSetContextFilter()` functions.
+- (propagation) Added `SmoothEarthPropagationLossModel` for long links over a smooth spherical earth (two-ray with divergence factor, ITU-R P.526-16 diffraction near and beyond the radio horizon).
 - (sixlowpan) !2881 Added `SixLowPanAdaptiveFlooding`, a mesh-under forwarding policy that adapts the re-broadcast rate to the observed network activity using the Trickle algorithm (RFC 6206).
 - (zigbee) !3047 Adds IEEE_addr_req command support to ZDO.
 - (wifi) - Added support for Timestamp radiotap field.

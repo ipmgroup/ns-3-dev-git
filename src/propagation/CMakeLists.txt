@@ -12,6 +12,7 @@ build_lib(
     model/probabilistic-v2v-channel-condition-model.cc
     model/propagation-delay-model.cc
     model/propagation-loss-model.cc
+    model/smooth-earth-propagation-loss-model.cc
     model/spatial-gaussian-field.cc
     model/three-gpp-propagation-loss-model.cc
     model/three-gpp-v2v-propagation-loss-model.cc
@@ -29,6 +30,7 @@ build_lib(
     model/propagation-delay-model.h
     model/propagation-environment.h
     model/propagation-loss-model.h
+    model/smooth-earth-propagation-loss-model.h
     model/spatial-gaussian-field.h
     model/three-gpp-propagation-loss-model.h
     model/three-gpp-v2v-propagation-loss-model.h
@@ -42,6 +44,7 @@ build_lib(
     test/probabilistic-v2v-channel-condition-model-test.cc
     test/spatial-gaussian-field-test-suite.cc
     test/propagation-loss-model-test-suite.cc
+    test/smooth-earth-propagation-loss-model-test-suite.cc
     test/three-gpp-propagation-loss-model-test-suite.cc
     test/three-gpp-ntn-propagation-loss-model-test-suite.cc
 )

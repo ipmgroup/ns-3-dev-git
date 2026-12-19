@@ -40,6 +40,8 @@ Scope and Limitations
 - Limited built-in support for site-specific or ray-tracing–based propagation models
 
 - Integration with terrain and obstacle-aware models requires external tools or extensions
+  (:cpp:class:`SmoothEarthPropagationLossModel` covers the earth curvature and the radio horizon
+  over smooth ground, without terrain)
 
 
 PropagationLossModel
@@ -80,6 +82,7 @@ The following propagation loss models are implemented:
 - Kun2600MhzPropagationLossModel
 - ItuR1411LosPropagationLossModel
 - ItuR1411NlosOverRooftopPropagationLossModel
+- SmoothEarthPropagationLossModel
 - ThreeGppPropagationLossModel
    - ThreeGppRMaPropagationLossModel
    - ThreeGppUMaPropagationLossModel
@@ -808,6 +811,84 @@ where:
   \theta = arc tan \left(\frac{\Delta h_b}{b}\right)
 
   \rho = \sqrt{\Delta h_b^2 + b^2}
+
+SmoothEarthPropagationLossModel
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This model gives the path loss between two terminals over a smooth spherical earth, for long
+ground-to-air or ground-to-ground links where the earth curvature and the radio horizon matter (for
+example a ground station and an aircraft or a drone tens of kilometres away). The other models of this
+module assume a flat earth: free space and two-ray ground loss keep falling slowly past the radio
+horizon, where the real loss grows by tens of dB within a few kilometres.
+
+The node positions are read as :math:`x, y` = position on the earth surface (the ground distance
+:math:`d` is measured in that plane) and :math:`z` = antenna height above the ground. The earth has
+the effective radius :math:`a_e = k \cdot 6371` km; :math:`k = 4/3` (attribute ``KFactor``) is the
+standard atmosphere. The loss is
+
+.. math::
+
+  L = 20 \log_{10}\left(\frac{4 \pi r f}{c}\right) + A
+
+where :math:`r` is the straight-line (3D) distance and :math:`A` the excess loss, from three regions
+that meet without jumps:
+
+* **Line of sight with clearance.** The specular reflection point (distances :math:`d_1, d_2`) is
+  found from the cubic of ITU-R P.526-16 sec. 3.2 [13]_. If the straight path clears the earth bulge
+  there by at least :math:`h_{req} = 0.552 \sqrt{d_1 d_2 \lambda / d}` (about 0.6 of the first
+  Fresnel zone), a spherical two-ray model is used:
+
+  .. math::
+
+    A = -20 \log_{10} \left| 1 + D \rho \frac{r_d}{r_r} \Gamma e^{-j 2 \pi \Delta / \lambda} \right|
+
+  with the heights above the tangent plane :math:`h_i' = h_i - d_i^2 / (2 a_e)`, the lengths of the
+  direct and the reflected ray over that plane :math:`r_d = \sqrt{d^2 + (h_1' - h_2')^2}`,
+  :math:`r_r = \sqrt{d^2 + (h_1' + h_2')^2}`, the path difference :math:`\Delta = r_r - r_d`, the
+  grazing angle :math:`\psi = \arctan((h_1' + h_2') / d)`, the
+  divergence factor :math:`D = (1 + 2 d_1 d_2 / (a_e d \tan \psi))^{-1/2}`, the Fresnel reflection
+  coefficient :math:`\Gamma` of the ground (attributes ``Permittivity``, ``Conductivity``,
+  ``VerticalPolarization``; see ITU-R P.527 [14]_) and the roughness factor
+  :math:`\rho = \exp(-8 (\pi \sigma_h \sin \psi / \lambda)^2)` (attribute ``Roughness``).
+
+* **Line of sight with less clearance** (:math:`0 \le h < h_{req}`). ITU-R P.526-16 sec. 3.2
+  interpolates the smooth-earth diffraction loss :math:`A_h` at grazing, computed with the modified
+  earth radius :math:`a_{em} = 0.5 (d / (\sqrt{h_1} + \sqrt{h_2}))^2`, as
+  :math:`(1 - h / h_{req}) A_h`. That value assumes no ground-reflection interference, while the
+  two-ray loss collapses near grazing. As a model choice (not part of P.526) the model returns
+  :math:`\max((1 - w) A_h + w \min(A_{2r}, 0), A_{2r})` with :math:`w = h / h_{req}` and the
+  two-ray loss :math:`A_{2r}`: at :math:`h = h_{req}` this is the two-ray value, at the horizon the
+  diffraction value, so the loss is continuous at both borders.
+
+* **Beyond the radio horizon** (:math:`d \ge \sqrt{2 a_e} (\sqrt{h_1} + \sqrt{h_2})`). Smooth-earth
+  diffraction of ITU-R P.526-16 sec. 3.1.1: :math:`A = -(F(X) + G(Y_1) + G(Y_2))`, with the
+  normalized distance and heights and the ground admittance factor :math:`K` and :math:`\beta` of
+  that section.
+
+Terrain, clutter, tropospheric scatter and ducting are not modelled; chain another model (e.g.
+:cpp:class:`RandomPropagationLossModel` or a fading model) for them. Nor is the surface wave
+(ITU-R P.368), which matters below about 30 MHz, the lower end of the ``Frequency`` attribute.
+Antenna heights below 0.1 m are taken as 0.1 m. The model is deterministic.
+
+The attributes are ``Frequency`` (Hz), ``KFactor`` (4/3), ``Permittivity`` (15) and ``Conductivity``
+(0.005 S/m, average ground of ITU-R P.527 [14]_; sea water is about 70 and 5 S/m),
+``VerticalPolarization`` (true), ``Roughness`` (0 m) and ``MinDistance`` (1 m: closer than that only
+free-space loss is applied).
+
+The example ``smooth-earth-propagation-loss-example`` prints the loss of this model next to
+Friis and two-ray ground over distance.
+
+The test suite ``smooth-earth-propagation-loss-model`` compares the excess loss with the independent
+P.526 implementation of pycraf [15]_ (868 and 2440 MHz, both polarizations, heights 100 and 300 m
+against 2 m, 30 to 100 km; reference values from
+``src/propagation/test/reference/smooth-earth-reference.py``; the 4 points where P.526 gives no
+diffraction loss are skipped). Beyond the horizon the values agree within 0.01 dB (tolerance
+0.05 dB), also for sea water, 30 MHz and 5.8 GHz (pycraf's spherical-earth formula with those
+grounds); inside the horizon with reduced clearance within 1.6 dB, where the two-ray term is the
+larger one (tolerance 2 dB). The two-ray region is checked over an almost flat earth against the
+closed form, the Brewster angle of vertical polarization and a rough ground. The suite also checks
+the continuity of the loss over distance, the monotonic loss beyond the horizon, reciprocity, a
+zero ground distance and ``CalcRxPower``.
 
 ThreeGppPropagationLossModel
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1641,3 +1722,10 @@ References
    Conference (VTC-Fall), 2016.
 
 .. [12] 3GPP. 2018. TR 38.811, Study on New Radio (NR) to support non-terrestrial networks, V15.4.0. (2020-09).
+
+.. [13] ITU-R. Recommendation P.526-16, Propagation by diffraction, 2025.
+
+.. [14] ITU-R. Recommendation P.527-6, Electrical characteristics of the surface of the Earth, 2021.
+
+.. [15] B. Winkel, A. Jessner, "pycraf: A Python package for spectrum management compatibility studies",
+   https://github.com/bwinkel/pycraf (version 2.1).
