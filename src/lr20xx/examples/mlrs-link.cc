@@ -13,12 +13,13 @@
  *  - one 91-byte frame up (Tx, ground) and one 91-byte frame down (Rx, vehicle) per frame period
  *    (20 ms at 50 Hz, 32 ms at 31 Hz, 53 ms at 19 Hz, 9 ms for FLRC 111 Hz); the frame carries its
  *    own CRC, the radio CRC is off; any byte error makes the frame invalid (no FEC);
- *  - both ends hop together over a list of channels, one channel per frame period;
+ *  - both ends hop together over a list of channels, one channel per frame period; the bind
+ *    channel is not used for hopping;
  *  - the receiver answers right after the uplink frame (turnaround 0.5 ms, an estimate);
  *  - receiver connection: LISTEN on one channel (it moves on after 1.5 x number of hop channels
- *    frame periods), SYNC after a valid frame, CONNECTED after max(5, channels / 2) valid frames,
- *    back to LISTEN (failsafe) after 1250 ms without a valid frame; the receiver transmits only in
- *    SYNC and CONNECTED;
+ *    frame periods), SYNC after a valid frame, CONNECTED after max(5, channels / 2) valid frames
+ *    (5 for a reconnect after a failsafe), back to LISTEN (failsafe) after 1250 ms without a valid
+ *    frame; the receiver transmits only in SYNC and CONNECTED;
  *  - uplink payload 64 bytes and downlink payload 82 bytes of serial (MAVLink) data per frame.
  *
  * The vehicle circles the ground station at the given distance (so the distance stays fixed and the
@@ -90,7 +91,8 @@ GetMode(const std::string& name, const std::string& band)
     }
     if (name == "19hz7x" && !g24)
     {
-        // the same radio setting as 19 Hz with the SX127x-compatible sync word
+        // 19 Hz plus the LR20xx SX127x compatibility setting (EnableSx127xCompatibility in
+        // lr20xx_driver.h): the same radio setting for the link budget
         return {"19 Hz 7x", "lora:6:500:5:12:implicit", 0.053, 0};
     }
     if (name == "flrc" && g24)
@@ -229,7 +231,8 @@ main(int argc, char* argv[])
     cmd.AddValue("intBurstUs", "interferer burst length (burst type), us", intBurstUs);
     cmd.AddValue("intBw", "interferer bandwidth, Hz (burst type)", intBwHz);
     cmd.AddValue("intFreq",
-                 "interferer centre frequency, Hz (burst type; 0: band centre)",
+                 "interferer centre frequency, Hz (burst type; 0: band centre, -1, -2, ...: on the "
+                 "first, second, ... hop channel)",
                  intFreq);
     cmd.AddValue("earthK", "effective earth radius factor (smoothearth)", earthK);
     cmd.AddValue("groundEps", "ground relative permittivity (smoothearth)", groundEps);
@@ -252,8 +255,10 @@ main(int argc, char* argv[])
         // FHSS_NUM_868_MHZ 6, FHSS_NUM_915_MHZ_FCC 25, 2.4 GHz by frame rate
         nHop = band == "868" ? 6 : band == "915" ? 25 : mm.hop2g4;
     }
-    nHop = std::min<uint32_t>(nHop, chans.size());
-    uint32_t syncMax = std::max(kConnectSyncCnt, nHop / 2);
+    nHop = std::min<uint32_t>(nHop, chans.size() - 1); // the bind channel is not used for hopping
+    // mlrs-rx.cpp: max(5, channels / 2) valid frames for the first connect, CONNECT_SYNC_CNT (5)
+    // for every reconnect after a failsafe
+    uint32_t syncMaxFirst = std::max(kConnectSyncCnt, nHop / 2);
     uint32_t listenHop = static_cast<uint32_t>(1.5 * nHop);
 
     std::vector<double> dist;
@@ -342,13 +347,18 @@ main(int argc, char* argv[])
         gnd->AssignStreams(1);
         veh->AssignStreams(2);
 
-        // hop sequence: nHop channels drawn from the list (mLRS: from the bind phrase)
+        // hop sequence: nHop channels drawn from the list without the bind channel (mLRS: from the
+        // bind phrase, Common/fhss.cpp; bind channel 0 on 868, 19 on 915, 46 on 2.4 GHz)
+        const uint32_t bindCh = band == "868" ? 0 : band == "915" ? 19 : 46;
         Ptr<UniformRandomVariable> u = CreateObject<UniformRandomVariable>();
         u->SetStream(6);
-        std::vector<uint32_t> idx(chans.size());
-        for (uint32_t i = 0; i < idx.size(); i++)
+        std::vector<uint32_t> idx;
+        for (uint32_t i = 0; i < chans.size(); i++)
         {
-            idx[i] = i;
+            if (i != bindCh)
+            {
+                idx.push_back(i);
+            }
         }
         for (uint32_t i = 0; i + 1 < idx.size(); i++)
         {
@@ -369,6 +379,7 @@ main(int argc, char* argv[])
 
         RxState rxState = LISTEN;
         uint32_t syncCnt = 0;
+        bool connectedOnce = false;
         uint32_t listenCnt = 0;
         uint32_t listenCh = 0;
         double lastValid = -1e9;
@@ -441,9 +452,11 @@ main(int argc, char* argv[])
                     rxState = SYNC;
                     syncCnt = 0;
                 }
-                else if (rxState == SYNC && ++syncCnt >= syncMax)
+                else if (rxState == SYNC &&
+                         ++syncCnt >= (connectedOnce ? kConnectSyncCnt : syncMaxFirst))
                 {
                     rxState = CONNECTED;
+                    connectedOnce = true;
                     st.connects++;
                     connectedSince = now;
                 }
@@ -484,7 +497,11 @@ main(int argc, char* argv[])
             v->SetStream(4);
             if (intType == "burst")
             {
-                ip->SetAttribute("Frequency", DoubleValue(intFreq > 0 ? intFreq : fc));
+                // intFreq < 0: on hop channel -intFreq - 1 of this run's hop sequence
+                double fi = intFreq > 0   ? intFreq
+                            : intFreq < 0 ? hop[static_cast<uint32_t>(-intFreq - 1) % nHop]
+                                          : fc;
+                ip->SetAttribute("Frequency", DoubleValue(fi));
                 Time burst = MicroSeconds(intBurstUs);
                 double bw = intBwHz > 0 ? intBwHz : mode.GetBandwidthHz();
                 Time per = Seconds(burst.GetSeconds() / std::max(intDuty, 1e-6));
