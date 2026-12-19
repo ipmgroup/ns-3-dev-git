@@ -18,3 +18,12 @@ build_lib_example(
     ${libpropagation}
     ${libbuildings}
 )
+
+build_lib_example(
+  NAME smooth-earth-propagation-loss-example
+  SOURCE_FILES smooth-earth-propagation-loss-example.cc
+  LIBRARIES_TO_LINK
+    ${libcore}
+    ${libpropagation}
+    ${libmobility}
+)

@@ -42,6 +42,7 @@ but other contemporaneous versions may also work.
 
 ### New user-visible features
 
+- (propagation) Added `SmoothEarthPropagationLossModel` for long links over a smooth spherical earth (two-ray with divergence factor, ITU-R P.526-16 diffraction near and beyond the radio horizon).
 - (sixlowpan) !2881 Added `SixLowPanAdaptiveFlooding`, a mesh-under forwarding policy that adapts the re-broadcast rate to the observed network activity using the Trickle algorithm (RFC 6206).
 - (zigbee) !3047 Adds IEEE_addr_req command support to ZDO.
 - (wifi) - Added support for Timestamp radiotap field.
