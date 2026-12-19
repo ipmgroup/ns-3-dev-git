@@ -45,6 +45,7 @@ from the ``doc/`` directory of each module.  Source file column width is 100 col
    internet-models
    internet-apps
    lr-wpan
+   lr20xx
    lte
    mesh
    distributed

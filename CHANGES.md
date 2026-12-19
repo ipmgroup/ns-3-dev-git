@@ -34,6 +34,7 @@ This file is a best-effort approach to solving this issue; we will do our best b
 * (propagation) Added `ChannelCondition::GetO2iDistance2dIn()` and `ChannelCondition::SetO2iDistance2dIn()`, the indoor part of the 2D distance of an O2I link, and `ThreeGppChannelConditionModel::SetO2iSub6GhzDistance2dIn()`, which selects its distribution below 6 GHz.
 * (propagation) Added `ChannelConditionModel::GetBsAndUt()`, which identifies the BS and the UT of a link by their net devices.
 * (propagation) Added `SmoothEarthPropagationLossModel`, the path loss over a smooth spherical earth: spherical-earth two-ray and ITU-R P.526-16 smooth-earth diffraction, including the radio horizon.
+* (lr20xx) Added the `lr20xx` module: `Lr20xxPhyMode`, `Lr20xxPhy`, `Lr20xxChannel` and `Lr20xxRicianFading`, a packet-level model of Semtech LR20xx LoRa, FLRC and (G)FSK radios (!3163).
 
 ### Changes to existing API
 

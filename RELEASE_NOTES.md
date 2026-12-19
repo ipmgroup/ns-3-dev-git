@@ -43,6 +43,7 @@ but other contemporaneous versions may also work.
 ### New user-visible features
 
 - (propagation) Added `SmoothEarthPropagationLossModel` for long links over a smooth spherical earth (two-ray with divergence factor, ITU-R P.526-16 diffraction near and beyond the radio horizon).
+- (lr20xx) Added a new module `lr20xx`, a packet-level model of Semtech LR20xx (LR2021) transceivers with LoRa (short and long interleaving), FLRC and sub-GHz (G)FSK modulation: datasheet time on air and sensitivity, SINR-based byte errors with interference and adjacent-channel rejection, half duplex, PER curves fitted to measurements on an LR2021, and time-correlated Rician fading for moving nodes (!3163).
 - (sixlowpan) !2881 Added `SixLowPanAdaptiveFlooding`, a mesh-under forwarding policy that adapts the re-broadcast rate to the observed network activity using the Trickle algorithm (RFC 6206).
 - (zigbee) !3047 Adds IEEE_addr_req command support to ZDO.
 - (wifi) - Added support for Timestamp radiotap field.
