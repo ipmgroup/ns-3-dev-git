@@ -104,6 +104,7 @@ SOURCES = \
 	$(SRC)/flow-monitor/doc/flow-monitor.rst \
 	$(SRC)/sixlowpan/doc/sixlowpan.rst \
 	$(SRC)/lr-wpan/doc/lr-wpan.rst \
+	$(SRC)/lr20xx/doc/lr20xx.rst \
 	$(SRC)/zigbee/doc/zigbee.rst \
 
 # list all model library figure files that need to be copied to
